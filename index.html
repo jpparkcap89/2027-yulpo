@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="pageTitle">율포초등학교 연간 교육활동 계획</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body { font-family: 'Pretendard', sans-serif; background-color: #f8fafc; }
+    .month-btn { background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; font-weight: 500; transition: all .15s ease-in-out; }
+    .month-btn:hover { background-color: #e2e8f0; color: #1e293b; }
+    .month-btn.active { background-color: #3b82f6; color: #fff; border-color: #3b82f6; font-weight: 700; box-shadow: 0 2px 4px rgba(59,130,246,.25); }
+    .month-btn.other-year { border-style: dashed; }
+    .month-btn.other-year.active { border-style: solid; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #loadingOverlay { transition: opacity .4s ease-in-out, visibility .4s ease-in-out; }
+    #loadingOverlay.hidden-loading { opacity: 0; visibility: hidden; }
+    @media print {
+      @page { size: A4 portrait; margin: 12mm 10mm; }
+      body { background-color: #fff !important; padding-bottom: 0 !important; }
+      #mainHeader, #loadingOverlay, #readonlyBanner, .no-print { display: none !important; }
+      .print-header { display: block !important; margin-bottom: 15px; text-align: center; }
+      .print-table { display: table !important; width: 100% !important; border-collapse: collapse !important; margin-top: 10px; }
+      .print-table th, .print-table td { border: 1px solid #cbd5e1 !important; padding: 6px !important; font-size: 10.5px !important; vertical-align: middle; }
+      .print-table th { background-color: #e2e8f0 !important; color: #0f172a !important; font-weight: 700 !important; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-table tr.holiday-row { background-color: #fff1f2 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-table tr.holiday-row td { color: #e11d48 !important; }
+      #scheduleList { display: none !important; }
+    }
+    .print-header, .print-table { display: none; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased relative pb-16">
+  <!-- 로딩 -->
+  <div id="loadingOverlay" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white/80 backdrop-blur-md">
+    <div class="p-6 bg-white/90 rounded-2xl shadow-xl border border-slate-100 flex flex-col items-center space-y-4">
+      <div class="relative flex items-center justify-center">
+        <div class="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+        <i class="fa-regular fa-calendar-check text-indigo-600 absolute text-sm"></i>
+      </div>
+      <div class="text-center">
+        <p id="loadingText" class="text-sm font-bold text-slate-800">행사 일정을 불러오는 중입니다...</p>
+        <p class="text-xs text-slate-400 mt-1">잠시만 기다려 주세요.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 헤더 -->
+  <header id="mainHeader" class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="w-full md:max-w-[85%] mx-auto px-3 md:px-6 py-2.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+        <div class="flex flex-col space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="p-1.5 bg-indigo-600 text-white rounded-lg shadow-md shadow-indigo-200 flex-shrink-0">
+              <i class="fa-regular fa-calendar-check text-lg"></i>
+            </div>
+            <h1 id="appTitle" class="text-base md:text-lg font-bold text-slate-900 tracking-tight">연간 교육활동 계획</h1>
+            <select id="yearSelect" onchange="changeYear(this.value)" title="학년도 선택"
+                    class="px-2 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-md text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer"></select>
+            <span id="readonlyBadge" class="hidden px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+              <i class="fa-solid fa-eye mr-0.5"></i>참고용 · 읽기 전용
+            </span>
+            <span id="roleBadge" class="hidden px-2 py-0.5 rounded text-[10px] font-bold"></span>
+          </div>
+          <div id="schoolInfoBar" class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 pl-8"></div>
+        </div>
+        <div class="flex items-center space-x-2">
+          <div class="relative flex-1 min-w-[160px] md:w-64">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="searchInput" oninput="renderSchedules()" placeholder="행사명 또는 담당자 검색..."
+                   class="w-full pl-9 pr-3 py-1.5 bg-slate-100 border-0 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:bg-white transition-all">
+          </div>
+          <button onclick="printPDF()" title="PDF로 저장 / 출력" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-colors flex items-center space-x-1 shadow-md shadow-slate-300 flex-shrink-0">
+            <i class="fa-solid fa-print"></i><span>PDF 출력</span>
+          </button>
+          <button id="addEventBtn" onclick="openAddModal()" class="hidden px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center space-x-1 shadow-md shadow-emerald-200 flex-shrink-0">
+            <i class="fa-solid fa-plus"></i><span>일정 추가</span>
+          </button>
+          <button id="adminSettingsBtn" onclick="openAdminSettingsModal()" title="시스템 설정" class="hidden px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-600 rounded-lg transition-colors flex items-center space-x-1 flex-shrink-0 font-bold text-xs">
+            <i class="fa-solid fa-gear text-sm"></i><span>설정</span>
+          </button>
+          <button id="authBtn" onclick="onAuthBtn()" title="관리자 로그인" class="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition-colors flex-shrink-0">
+            <i class="fa-solid fa-lock text-sm" id="authBtnIcon"></i>
+          </button>
+        </div>
+      </div>
+      <!-- 월 네비게이션 -->
+      <div class="mt-2.5 flex items-center space-x-2 overflow-x-auto no-scrollbar py-0.5">
+        <button onclick="scrollToToday()" class="flex-shrink-0 px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-md border border-indigo-200 transition-colors flex items-center space-x-1 shadow-sm">
+          <i class="fa-solid fa-location-crosshairs text-indigo-600"></i><span>오늘로</span>
+        </button>
+        <label class="flex-shrink-0 flex items-center space-x-1.5 px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md cursor-pointer select-none hover:bg-slate-200/70 transition-colors">
+          <input type="checkbox" id="onlyEventsToggle" onchange="renderSchedules()" class="w-3.5 h-3.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer">
+          <span class="text-xs font-semibold text-slate-700">행사 있는 날만</span>
+        </label>
+        <div class="h-3.5 w-[1px] bg-slate-300 mx-0.5 flex-shrink-0"></div>
+        <div id="monthNav" class="flex items-center space-x-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 읽기 전용 안내 -->
+  <div id="readonlyBanner" class="hidden w-full md:max-w-[85%] mx-auto px-2 md:px-6 pt-3">
+    <div class="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+      <i class="fa-solid fa-circle-info"></i>
+      <span id="readonlyText">지난 학년도 자료는 참고용으로만 볼 수 있어요.</span>
+      <button onclick="changeYear(defaultYear)" class="ml-auto font-bold underline hover:text-amber-900">올해 계획 보기</button>
+    </div>
+  </div>
+
+  <!-- 인쇄용 제목 -->
+  <div class="print-header">
+    <h1 id="printTitle" class="text-xl font-bold text-slate-900 border-b-2 border-slate-800 pb-2 mb-1"></h1>
+    <p id="printSubTitle" class="text-xs text-slate-500"></p>
+  </div>
+
+  <main class="w-full md:max-w-[85%] mx-auto px-2 md:px-6 py-4">
+    <div id="scheduleList" class="space-y-3"></div>
+    <table id="printTable" class="print-table">
+      <thead>
+        <tr>
+          <th style="width:12%">날짜</th><th style="width:6%">요일</th><th style="width:38%">교육활동(행사명)</th>
+          <th style="width:14%">대상</th><th style="width:10%">시간</th><th style="width:10%">장소</th><th style="width:10%">담당자</th>
+        </tr>
+      </thead>
+      <tbody id="printTableBody"></tbody>
+    </table>
+  </main>
+
+  <!-- 🔒 로그인 -->
+  <div id="authModal" class="fixed inset-0 z-[110] hidden flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-2xl border border-slate-100">
+      <div class="text-center mb-4">
+        <div class="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-2"><i class="fa-solid fa-lock text-base"></i></div>
+        <h3 class="text-sm font-bold text-slate-800">관리자 인증</h3>
+        <p class="text-xs text-slate-500 mt-0.5">비밀번호를 입력하세요.</p>
+      </div>
+      <input type="password" id="pwInput" onkeydown="if(event.key==='Enter') doLogin()" placeholder="비밀번호" autocomplete="current-password"
+             class="w-full px-3 py-2 bg-slate-100 rounded-lg text-xs mb-3 border-0 focus:ring-2 focus:ring-indigo-500/50 focus:bg-white focus:outline-none">
+      <p id="pwErrorMsg" class="text-[11px] text-rose-500 hidden mb-2 text-center">비밀번호가 올바르지 않습니다.</p>
+      <div class="flex space-x-2">
+        <button onclick="closeModal('authModal')" class="flex-1 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-semibold hover:bg-slate-200">취소</button>
+        <button id="loginBtn" onclick="doLogin()" class="flex-1 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-semibold hover:bg-indigo-700 shadow-md shadow-indigo-200">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ➕ 일정 추가/수정 -->
+  <div id="eventModal" class="fixed inset-0 z-[110] hidden flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-calendar-plus text-emerald-600"></i>
+          <h3 class="text-sm font-bold text-slate-800" id="eventModalTitle">행사 일정 등록</h3>
+        </div>
+        <button onclick="closeModal('eventModal')" class="text-slate-400 hover:text-slate-600 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input type="hidden" id="editRowIndex" value="">
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">날짜 <span class="text-rose-500">*</span></label>
+          <input type="date" id="eventDate" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500/50 focus:bg-white focus:outline-none">
+          <p id="eventDateHint" class="text-[11px] text-slate-400 mt-1"></p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">교육활동(행사명) <span class="text-rose-500">*</span></label>
+          <input type="text" id="eventActivity" placeholder="예: 6학년) 온책읽기 작가와의 만남" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500/50 focus:bg-white focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">대상</label>
+            <input type="text" id="eventTarget" placeholder="예: 전교생 또는 6학년" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500/50 focus:bg-white focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">담당자</label>
+            <input type="text" id="eventManager" placeholder="예: 교무부장" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500/50 focus:bg-white focus:outline-none">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">일시/시간</label>
+            <input type="text" id="eventTime" placeholder="예: 10:30~12:00" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500/50 focus:bg-white focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">장소</label>
+            <input type="text" id="eventLocation" placeholder="예: 각 반 교실" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500/50 focus:bg-white focus:outline-none">
+          </div>
+        </div>
+      </div>
+      <div class="mt-5 flex space-x-2">
+        <button onclick="closeModal('eventModal')" class="flex-1 py-2 bg-slate-100 text-slate-600 rounded-lg text-xs font-semibold hover:bg-slate-200">취소</button>
+        <button id="saveEventBtn" onclick="saveEvent()" class="flex-1 py-2 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 shadow-md shadow-emerald-200">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⚙️ 총괄 관리자 설정 -->
+  <div id="adminSettingsModal" class="fixed inset-0 z-[110] hidden flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-sliders text-indigo-600"></i>
+          <h3 class="text-sm font-bold text-slate-800">총괄 관리자 설정</h3>
+        </div>
+        <button onclick="closeModal('adminSettingsModal')" class="text-slate-400 hover:text-slate-600 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">학교명</label>
+          <input type="text" id="editSchoolName" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">일반 관리자 암호</label>
+            <input type="password" id="editUserPassword" placeholder="바꿀 때만 입력" autocomplete="new-password" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">총괄 관리자 암호</label>
+            <input type="password" id="editAdminPassword" placeholder="바꿀 때만 입력" autocomplete="new-password" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">학교 주소</label>
+          <input type="text" id="editSchoolAddress" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">대표 전화번호</label>
+          <input type="text" id="editSchoolPhone" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">학교 홈페이지 URL</label>
+          <input type="text" id="editSchoolSite" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">대표 이메일</label>
+          <input type="text" id="editSchoolMail" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none">
+        </div>
+        <p class="text-[11px] text-slate-400">학교 정보와 암호는 2026 앱과 함께 쓰는 Settings 시트에 저장됩니다.</p>
+      </div>
+      <div class="mt-5 flex space-x-2">
+        <button onclick="closeModal('adminSettingsModal')" class="flex-1 py-2 bg-slate-100 text-slate-600 rounded-lg text-xs font-semibold hover:bg-slate-200">취소</button>
+        <button id="saveSettingsBtn" onclick="saveAdminSettings()" class="flex-1 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold hover:bg-indigo-700 shadow-md shadow-indigo-200">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ===== 설정: Apps Script 웹앱 배포 URL ===== */
+    const API_URL = 'https://script.google.com/macros/s/AKfycby017OjP3yGJ_a0W3dAoQdTdb-d-vODw3n96E0b_q3EjNzV8xYczAhOfCC5WbrGlKzY/exec';
+
+    /* ===== 상태 ===== */
+    let currentYear = null;     // '2027', '2026' ...
+    let defaultYear = '2027';
+    let yearList = [];          // [{year, editable}]
+    let editable = false;
+    let rawSchedules = [];
+    let settings = {};
+    let monthKeys = [];         // ['2027-01', ..., '2028-02']
+    let currentMonth = 'all';   // 'all' 또는 'YYYY-MM'
+    let userRole = null;
+    let currentPassword = '';
+    const cache = {};
+
+    const cardThemes = [
+      'border-l-indigo-500 bg-indigo-50/30 border-indigo-100',
+      'border-l-sky-500 bg-sky-50/30 border-sky-100',
+      'border-l-emerald-500 bg-emerald-50/30 border-emerald-100',
+      'border-l-amber-500 bg-amber-50/30 border-amber-100',
+      'border-l-purple-500 bg-purple-50/30 border-purple-100',
+      'border-l-rose-400 bg-rose-50/30 border-rose-100'
+    ];
+    const dayOfWeekNames = ['일', '월', '화', '수', '목', '금', '토'];
+    const holidayKeywords = ['추석', '설날', '어린이날', '개천절', '한글날', '석가탄신일', '부처님오신날', '현충일', '광복절', '삼일절', '3·1절', '성탄절', '크리스마스', '신정', '대체공휴일', '재량휴업', '개교기념일', '휴업일', '방학', '선거일'];
+
+    /* ===== 도우미 ===== */
+    const $ = id => document.getElementById(id);
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function localDateStr(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function parseDate(ds) { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d); }
+    function showLoading(text) { $('loadingText').innerText = text || '행사 일정을 불러오는 중입니다...'; $('loadingOverlay').classList.remove('hidden-loading'); }
+    function hideLoading() { $('loadingOverlay').classList.add('hidden-loading'); }
+    function closeModal(id) { $(id).classList.add('hidden'); }
+
+    async function apiGet(params) {
+      const url = API_URL + '?' + new URLSearchParams(params).toString();
+      const res = await fetch(url, { redirect: 'follow' });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.message || '요청에 실패했습니다.');
+      return data;
+    }
+    async function apiPost(body) {
+      const res = await fetch(API_URL, {
+        method: 'POST', redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      return res.json();
+    }
+
+    /* ===== 학년도 범위 =====
+       기본: 해당 연도 3월 ~ 다음 해 2월
+       2027학년도부터는 같은 해 1~2월도 함께 보여 줍니다 (2027.1 ~ 2028.2) */
+    function buildMonthKeys(year) {
+      const y = parseInt(year, 10);
+      const keys = [];
+      const startMonth = y >= 2027 ? 1 : 3;
+      for (let m = startMonth; m <= 12; m++) keys.push(`${y}-${String(m).padStart(2, '0')}`);
+      keys.push(`${y + 1}-01`, `${y + 1}-02`);
+      return keys;
+    }
+    function monthLabel(key) {
+      const [y, m] = key.split('-');
+      const dup = monthKeys.filter(k => k.endsWith('-' + m)).length > 1;
+      return dup ? `${y.slice(2)}.${parseInt(m, 10)}월` : `${parseInt(m, 10)}월`;
+    }
+
+    /* ===== 초기화 ===== */
+    window.addEventListener('load', () => {
+      const qYear = new URLSearchParams(location.search).get('year');
+      loadYear(qYear || null, true);
+    });
+
+    async function loadYear(year, isInitial = false) {
+      showLoading(year ? `${year}학년도 일정을 불러오는 중입니다...` : null);
+      try {
+        const data = cache[year] || await apiGet({ action: 'data', year: year || '' });
+        cache[data.year] = data;
+        currentYear = data.year;
+        defaultYear = data.defaultYear;
+        yearList = data.years;
+        editable = data.editable;
+        settings = data.settings || {};
+        rawSchedules = data.schedules || [];
+        monthKeys = buildMonthKeys(currentYear);
+
+        buildYearSelect();
+        buildMonthNav();
+        applySettings();
+        applyRoleUi();
+
+        const url = new URL(location.href);
+        if (currentYear === defaultYear) url.searchParams.delete('year'); else url.searchParams.set('year', currentYear);
+        history.replaceState(null, '', url);
+
+        const todayKey = localDateStr().slice(0, 7);
+        selectMonth(monthKeys.includes(todayKey) ? todayKey : monthKeys[0], true);
+      } catch (e) {
+        console.error(e);
+        hideLoading();
+        $('scheduleList').innerHTML = `
+          <div class="text-center py-12 bg-white rounded-xl border border-dashed border-rose-300 shadow-sm">
+            <i class="fa-solid fa-triangle-exclamation text-3xl text-rose-300 mb-2"></i>
+            <p class="text-slate-600 font-medium text-xs">일정을 불러오지 못했습니다.</p>
+            <p class="text-slate-400 text-[11px] mt-1">${esc(e.message)}</p>
+            <button onclick="location.reload()" class="mt-3 px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold">다시 시도</button>
+          </div>`;
+      }
+    }
+
+    function changeYear(year) {
+      if (!year || year === currentYear) { $('yearSelect').value = currentYear; return; }
+      $('searchInput').value = '';
+      loadYear(year);
+    }
+
+    function buildYearSelect() {
+      $('yearSelect').innerHTML = yearList.map(y =>
+        `<option value="${esc(y.year)}">${esc(y.year)}학년도${y.editable ? '' : ' (참고)'}</option>`).join('');
+      $('yearSelect').value = currentYear;
+    }
+
+    function buildMonthNav() {
+      const firstYear = monthKeys[0].slice(0, 4);
+      let html = `<button onclick="selectMonth('all')" class="month-btn px-2.5 py-1 text-xs rounded-md flex-shrink-0" data-month="all">전체</button>`;
+      monthKeys.forEach(k => {
+        const other = parseInt(k.slice(5), 10) < 3 ? ' other-year' : '';
+        html += `<button onclick="selectMonth('${k}')" class="month-btn${other} px-2.5 py-1 text-xs rounded-md flex-shrink-0" data-month="${k}" title="${k.slice(0, 4)}년 ${parseInt(k.slice(5), 10)}월">${monthLabel(k)}</button>`;
+      });
+      $('monthNav').innerHTML = html;
+    }
+
+    function applySettings() {
+      const schoolName = settings.schoolName || '율포초등학교';
+      const title = `${schoolName} ${currentYear}학년도 연간 교육활동 계획`;
+      $('appTitle').innerText = title;
+      document.title = title;
+      const infoBar = $('schoolInfoBar');
+      let html = '';
+      if (settings.schoolAddress) html += `<span><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${esc(settings.schoolAddress)}</span>`;
+      if (settings.schoolPhone) html += `<span><i class="fa-solid fa-phone text-slate-400 mr-1"></i>${esc(settings.schoolPhone)}</span>`;
+      if (settings.schoolSite && /^https?:\/\//i.test(settings.schoolSite)) {
+        html += `<a href="${esc(settings.schoolSite)}" target="_blank" rel="noopener" class="hover:underline hover:text-indigo-600"><i class="fa-solid fa-globe text-slate-400 mr-1"></i>홈페이지</a>`;
+      }
+      infoBar.innerHTML = html;
+      $('readonlyBadge').classList.toggle('hidden', editable);
+      $('readonlyBanner').classList.toggle('hidden', editable);
+      $('readonlyText').innerText = `${currentYear}학년도 자료는 참고용으로만 볼 수 있어요. (추가·수정·삭제 불가)`;
+    }
+
+    function applyRoleUi() {
+      const canEdit = !!userRole && editable;
+      $('addEventBtn').classList.toggle('hidden', !canEdit);
+      $('adminSettingsBtn').classList.toggle('hidden', userRole !== 'admin');
+    }
+
+    /* ===== 렌더링 ===== */
+    function selectMonth(m, isInitial = false) {
+      currentMonth = m;
+      document.querySelectorAll('.month-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.month === m));
+      const activeBtn = document.querySelector('.month-btn.active');
+      if (activeBtn) activeBtn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      renderSchedules();
+      requestAnimationFrame(() => setTimeout(() => {
+        if (isInitial) scrollToToday(() => setTimeout(hideLoading, 200), true);
+        else scrollToFirstOfDay();
+      }, 80));
+    }
+
+    function splitItems(text) { return String(text || '').split(/,|;|\n/).map(s => s.trim()).filter(Boolean); }
+    function formatItems(text, delimiter = ',') { return splitItems(text).map(esc).join(` ${delimiter} `); }
+    function formatBadges(text) {
+      return splitItems(text).map(item =>
+        `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/60">${esc(item)}</span>`).join(' ');
+    }
+    function isHolidayItems(items) { return items.some(it => holidayKeywords.some(kw => (it.activity || '').includes(kw))); }
+
+    function inYearRange(dateStr) { return monthKeys.includes(dateStr.slice(0, 7)); }
+
+    function getFiltered() {
+      const searchKey = $('searchInput').value.replace(/\s+/g, '').toLowerCase();
+      return rawSchedules.filter(item => {
+        if (!inYearRange(item.date)) return false;
+        if (searchKey === '' && currentMonth !== 'all' && item.date.slice(0, 7) !== currentMonth) return false;
+        if (searchKey !== '') {
+          const hay = [item.activity, item.manager, item.location, item.target].join('').replace(/\s+/g, '').toLowerCase();
+          if (!hay.includes(searchKey)) return false;
+        }
+        return true;
+      });
+    }
+
+    function daysOfMonth(key) {
+      const [y, m] = key.split('-').map(Number);
+      const out = [];
+      const last = new Date(y, m, 0).getDate();
+      for (let d = 1; d <= last; d++) out.push(`${key}-${String(d).padStart(2, '0')}`);
+      return out;
+    }
+
+    function renderSchedules() {
+      const container = $('scheduleList');
+      const searchKey = $('searchInput').value.trim();
+      const onlyEvents = $('onlyEventsToggle').checked;
+      const filtered = getFiltered();
+      const scheduleMap = {};
+      filtered.forEach(item => (scheduleMap[item.date] = scheduleMap[item.date] || []).push(item));
+
+      let dateList;
+      if (searchKey !== '' || onlyEvents || currentMonth === 'all') dateList = Object.keys(scheduleMap).sort();
+      else dateList = daysOfMonth(currentMonth);
+
+      if (dateList.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 bg-white rounded-xl border border-dashed border-slate-300 shadow-sm">
+            <i class="fa-regular fa-folder-open text-3xl text-slate-300 mb-2"></i>
+            <p class="text-slate-500 font-medium text-xs">등록되었거나 조건에 일치하는 일정이 없습니다.</p>
+          </div>`;
+        buildPrintTable(filtered);
+        return;
+      }
+
+      const todayStr = localDateStr();
+      const canEdit = !!userRole && editable;
+      let globalCardIndex = 0;
+      let html = '';
+      dateList.forEach(dateKey => {
+        const items = scheduleMap[dateKey] || [];
+        const [, mm, dd] = dateKey.split('-');
+        const dateObj = parseDate(dateKey);
+        const dayStr = dayOfWeekNames[dateObj.getDay()];
+        const isToday = dateKey === todayStr;
+        const isRedDay = dayStr === '토' || dayStr === '일' || isHolidayItems(items);
+        const showYear = currentMonth === 'all' || searchKey !== '' || onlyEvents;
+        const dateBoxStyle = isRedDay ? 'bg-rose-50/80 border-rose-200/90 text-rose-600' : 'bg-slate-50 border-slate-200/90 text-slate-800';
+        const dayTextStyle = isRedDay ? 'text-rose-500 font-bold' : 'text-slate-500';
+
+        html += `
+          <div id="date-${dateKey}" class="date-card flex flex-col md:flex-row gap-3 p-3 bg-white rounded-xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow ${isToday ? 'ring-2 ring-indigo-500 bg-indigo-50/10' : ''}">
+            <div class="md:w-32 flex-shrink-0 flex flex-col items-center justify-center border rounded-lg p-2.5 text-center min-h-[70px] ${dateBoxStyle}">
+              ${showYear ? `<div class="text-[10px] font-semibold opacity-60 leading-none mb-0.5">${dateKey.slice(0, 4)}</div>` : ''}
+              <div class="text-2xl font-black tracking-tight leading-none">${parseInt(mm, 10)}.${dd}</div>
+              <div class="text-xs mt-1 ${dayTextStyle}">(${dayStr})</div>
+              ${isToday ? '<span class="mt-1.5 px-2 py-0.5 bg-indigo-600 text-white text-[10px] font-bold rounded-full shadow-sm">TODAY</span>' : ''}
+            </div>
+            <div class="flex-1 space-y-2 flex flex-col justify-center">`;
+
+        if (items.length === 0) {
+          html += `
+            <div class="px-3 py-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 text-slate-400 text-xs font-medium flex items-center space-x-2">
+              <i class="fa-regular fa-calendar-xmark text-slate-300"></i><span>등록된 행사가 없습니다.</span>
+            </div>`;
+        } else {
+          items.forEach(item => {
+            const themeColor = isRedDay ? 'border-l-rose-400 bg-rose-50/30 border-rose-100' : cardThemes[globalCardIndex % cardThemes.length];
+            globalCardIndex++;
+            const adminButtons = canEdit ? `
+              <div class="flex items-center space-x-1 ml-auto no-print">
+                <button onclick="openEditModal(${item.rowIndex})" class="p-1 text-slate-400 hover:text-indigo-600 text-xs transition-colors" title="수정"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button onclick="deleteEvent(${item.rowIndex})" class="p-1 text-slate-400 hover:text-rose-600 text-xs transition-colors" title="삭제"><i class="fa-solid fa-trash-can"></i></button>
+              </div>` : '';
+            html += `
+              <div class="px-3 py-2.5 rounded-lg border-l-4 border-t border-r border-b ${themeColor} shadow-sm transition-all hover:translate-x-0.5 flex flex-col space-y-1">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="text-sm font-bold ${isRedDay ? 'text-rose-950' : 'text-slate-900'} leading-snug">${formatItems(item.activity, ',')}</div>
+                  ${adminButtons}
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-slate-600">
+                  ${item.location ? `<div class="flex items-center space-x-1"><i class="fa-solid fa-location-dot text-red-500"></i><span class="font-medium text-slate-700">${formatItems(item.location, ',')}</span></div>` : ''}
+                  ${item.manager ? `<div class="flex items-center space-x-1"><i class="fa-regular fa-user text-emerald-600"></i><span class="font-medium text-slate-700">${formatItems(item.manager, ',')}</span></div>` : ''}
+                  ${item.time ? `<div class="flex items-center space-x-1"><i class="fa-regular fa-clock text-purple-600"></i><span class="font-medium text-slate-700">${formatItems(item.time, '|')}</span></div>` : ''}
+                  ${item.target ? `<div class="flex items-center space-x-1 gap-1"><i class="fa-regular fa-address-book text-emerald-600"></i><div class="flex flex-wrap gap-1">${formatBadges(item.target)}</div></div>` : ''}
+                </div>
+              </div>`;
+          });
+        }
+        html += `</div></div>`;
+      });
+      container.innerHTML = html;
+      buildPrintTable(filtered);
+    }
+
+    function buildPrintTable(filtered) {
+      const body = $('printTableBody');
+      const onlyEvents = $('onlyEventsToggle').checked;
+      const map = {};
+      filtered.forEach(item => (map[item.date] = map[item.date] || []).push(item));
+      let dates;
+      if (currentMonth !== 'all' && $('searchInput').value.trim() === '') dates = daysOfMonth(currentMonth);
+      else if (filtered.length) {
+        dates = [];
+        const end = parseDate(filtered[filtered.length - 1].date);
+        for (let c = parseDate(filtered[0].date); c <= end; c.setDate(c.getDate() + 1)) dates.push(localDateStr(c));
+      } else { body.innerHTML = ''; return; }
+
+      let rows = '';
+      dates.forEach(dateKey => {
+        const d = parseDate(dateKey);
+        const dayName = dayOfWeekNames[d.getDay()];
+        const items = map[dateKey] || [];
+        const rowClass = (d.getDay() === 0 || d.getDay() === 6 || isHolidayItems(items)) ? 'holiday-row' : '';
+        if (items.length === 0) {
+          if (!onlyEvents) rows += `<tr class="${rowClass}"><td style="text-align:center">${dateKey}</td><td style="text-align:center">${dayName}</td><td style="color:#94a3b8;font-style:italic">(행사 없음)</td><td></td><td></td><td></td><td></td></tr>`;
+        } else {
+          items.forEach((it, idx) => {
+            const head = idx === 0 ? `<td rowspan="${items.length}" style="text-align:center;font-weight:bold">${dateKey}</td><td rowspan="${items.length}" style="text-align:center;font-weight:bold">${dayName}</td>` : '';
+            rows += `<tr class="${rowClass}">${head}<td><strong>${esc(it.activity)}</strong></td><td>${esc(it.target)}</td><td>${esc(it.time)}</td><td>${esc(it.location)}</td><td>${esc(it.manager)}</td></tr>`;
+          });
+        }
+      });
+      body.innerHTML = rows;
+    }
+
+    function printPDF() {
+      const schoolName = settings.schoolName || '율포초등학교';
+      const monthTitle = currentMonth === 'all' ? '전체' : `${parseInt(currentMonth.slice(0, 4), 10)}년 ${parseInt(currentMonth.slice(5), 10)}월`;
+      const fileName = `${schoolName} ${currentYear}학년도 연간 교육활동계획(${monthTitle})`;
+      const prevTitle = document.title;
+      document.title = fileName;
+      $('printTitle').innerText = `${schoolName} ${currentYear}학년도 ${monthTitle} 교육활동 계획표`;
+      $('printSubTitle').innerText = `출력일자: ${new Date().toLocaleDateString('ko-KR')}`;
+      window.print();
+      setTimeout(() => { document.title = prevTitle; }, 1000);
+    }
+
+    /* ===== 스크롤 ===== */
+    function scrollToElementWithOffset(el, callback = null) {
+      if (!el) { if (callback) callback(); return; }
+      const headerHeight = $('mainHeader').offsetHeight || 120;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.pageYOffset - headerHeight - 16, behavior: 'smooth' });
+      if (callback) setTimeout(callback, 400);
+    }
+    function scrollToToday(callback = null, fromInit = false) {
+      const todayStr = localDateStr();
+      const todayKey = todayStr.slice(0, 7);
+      if (!monthKeys.includes(todayKey)) {
+        if (!fromInit) {
+          if (currentYear !== defaultYear && buildMonthKeys(defaultYear).includes(todayKey)) { changeYear(defaultYear); return; }
+          alert(`오늘(${todayStr})은 ${currentYear}학년도 기간이 아닙니다.`);
+        }
+        scrollToFirstOfDay(callback);
+        return;
+      }
+      if (currentMonth !== 'all' && currentMonth !== todayKey && !fromInit) { selectMonth(todayKey); setTimeout(() => scrollToToday(), 250); return; }
+      const el = $(`date-${todayStr}`);
+      if (el) scrollToElementWithOffset(el, callback); else scrollToFirstOfDay(callback);
+    }
+    function scrollToFirstOfDay(callback = null) { scrollToElementWithOffset(document.querySelector('.date-card'), callback); }
+
+    /* ===== 로그인 ===== */
+    function onAuthBtn() {
+      if (userRole) {
+        if (confirm('로그아웃할까요?')) {
+          userRole = null; currentPassword = '';
+          $('roleBadge').classList.add('hidden');
+          $('authBtnIcon').className = 'fa-solid fa-lock text-sm';
+          applyRoleUi(); renderSchedules();
+        }
+        return;
+      }
+      $('pwInput').value = '';
+      $('pwErrorMsg').classList.add('hidden');
+      $('authModal').classList.remove('hidden');
+      setTimeout(() => $('pwInput').focus(), 100);
+    }
+    async function doLogin() {
+      const pw = $('pwInput').value;
+      if (!pw) return;
+      const btn = $('loginBtn'); btn.disabled = true; btn.innerText = '확인 중...';
+      try {
+        const res = await apiPost({ action: 'verify', password: pw });
+        if (res.ok && res.valid) {
+          userRole = res.role; currentPassword = pw;
+          closeModal('authModal');
+          const badge = $('roleBadge');
+          badge.classList.remove('hidden');
+          if (userRole === 'admin') {
+            badge.innerText = '총괄 관리자';
+            badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200';
+          } else {
+            badge.innerText = '일반 관리자';
+            badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200';
+          }
+          $('authBtnIcon').className = 'fa-solid fa-user-check text-emerald-600';
+          applyRoleUi(); renderSchedules();
+          if (!editable) alert(`[${badge.innerText}]로 로그인되었습니다.\n지금 보는 ${currentYear}학년도는 참고용이라 수정할 수 없어요.`);
+        } else {
+          $('pwErrorMsg').innerText = res.message && !res.ok ? res.message : '비밀번호가 올바르지 않습니다.';
+          $('pwErrorMsg').classList.remove('hidden');
+        }
+      } catch (e) {
+        $('pwErrorMsg').innerText = '서버에 연결하지 못했습니다.';
+        $('pwErrorMsg').classList.remove('hidden');
+      } finally { btn.disabled = false; btn.innerText = '확인'; }
+    }
+
+    /* ===== 일정 추가/수정/삭제 ===== */
+    function yearDateBounds() {
+      const first = monthKeys[0] + '-01';
+      const lastKey = monthKeys[monthKeys.length - 1];
+      return { min: first, max: daysOfMonth(lastKey).pop() };
+    }
+    function prepareDateInput(value) {
+      const { min, max } = yearDateBounds();
+      $('eventDate').min = min; $('eventDate').max = max; $('eventDate').value = value;
+      $('eventDateHint').innerText = `${currentYear}학년도 기간: ${min} ~ ${max}`;
+    }
+    function openAddModal() {
+      if (!userRole) { onAuthBtn(); return; }
+      if (!editable) { alert('참고용 학년도는 수정할 수 없습니다.'); return; }
+      $('editRowIndex').value = '';
+      $('eventModalTitle').innerText = '새 행사 일정 등록';
+      const { min, max } = yearDateBounds();
+      let def = currentMonth !== 'all' ? currentMonth + '-01' : localDateStr();
+      const today = localDateStr();
+      if (currentMonth !== 'all' && today.startsWith(currentMonth)) def = today;
+      if (def < min || def > max) def = min;
+      prepareDateInput(def);
+      ['eventActivity', 'eventTarget', 'eventManager', 'eventTime', 'eventLocation'].forEach(id => $(id).value = '');
+      $('eventModal').classList.remove('hidden');
+    }
+    function openEditModal(rowIndex) {
+      const t = rawSchedules.find(i => i.rowIndex === rowIndex);
+      if (!t) return;
+      $('editRowIndex').value = rowIndex;
+      $('eventModalTitle').innerText = '행사 일정 수정';
+      prepareDateInput(t.date);
+      $('eventActivity').value = t.activity || '';
+      $('eventTarget').value = t.target || '';
+      $('eventManager').value = t.manager || '';
+      $('eventTime').value = t.time || '';
+      $('eventLocation').value = t.location || '';
+      $('eventModal').classList.remove('hidden');
+    }
+    function afterWrite(res, okMsg) {
+      if (res.ok) {
+        rawSchedules = res.schedules;
+        if (cache[currentYear]) cache[currentYear].schedules = rawSchedules;
+        renderSchedules();
+        alert(okMsg);
+        return true;
+      }
+      alert('처리 실패: ' + (res.message || '알 수 없는 오류'));
+      if (res.reload) { delete cache[currentYear]; loadYear(currentYear); }
+      return false;
+    }
+    async function saveEvent() {
+      const rowIndex = $('editRowIndex').value;
+      const item = {
+        date: $('eventDate').value,
+        activity: $('eventActivity').value.trim(),
+        target: $('eventTarget').value.trim(),
+        manager: $('eventManager').value.trim(),
+        time: $('eventTime').value.trim(),
+        location: $('eventLocation').value.trim()
+      };
+      if (!item.date || !item.activity) { alert('날짜와 교육활동(행사명)은 필수 입력 항목입니다.'); return; }
+      const { min, max } = yearDateBounds();
+      if (item.date < min || item.date > max) { alert(`${currentYear}학년도 기간(${min} ~ ${max}) 안의 날짜를 골라 주세요.`); return; }
+      const btn = $('saveEventBtn'); btn.disabled = true; btn.innerText = '저장 중...';
+      try {
+        let res;
+        if (rowIndex) {
+          const orig = rawSchedules.find(i => i.rowIndex === parseInt(rowIndex, 10));
+          res = await apiPost({ action: 'update', year: currentYear, password: currentPassword, rowIndex: parseInt(rowIndex, 10), item, expect: orig ? { date: orig.date, activity: orig.activity } : null });
+        } else {
+          res = await apiPost({ action: 'add', year: currentYear, password: currentPassword, item });
+        }
+        if (afterWrite(res, rowIndex ? '일정이 수정되었습니다.' : '새 일정이 등록되었습니다.')) closeModal('eventModal');
+      } catch (e) { alert('서버에 연결하지 못했습니다.'); }
+      finally { btn.disabled = false; btn.innerText = '저장하기'; }
+    }
+    async function deleteEvent(rowIndex) {
+      const t = rawSchedules.find(i => i.rowIndex === rowIndex);
+      if (!t || !confirm(`[${t.date}] ${t.activity}\n이 일정을 삭제할까요?`)) return;
+      showLoading('삭제하는 중입니다...');
+      try {
+        const res = await apiPost({ action: 'delete', year: currentYear, password: currentPassword, rowIndex, expect: { date: t.date, activity: t.activity } });
+        hideLoading();
+        afterWrite(res, '일정이 삭제되었습니다.');
+      } catch (e) { hideLoading(); alert('서버에 연결하지 못했습니다.'); }
+    }
+
+    /* ===== 총괄 관리자 설정 ===== */
+    function openAdminSettingsModal() {
+      if (userRole !== 'admin') { alert('총괄 관리자만 접근할 수 있습니다.'); return; }
+      $('editSchoolName').value = settings.schoolName || '';
+      $('editUserPassword').value = '';
+      $('editAdminPassword').value = '';
+      $('editSchoolAddress').value = settings.schoolAddress || '';
+      $('editSchoolPhone').value = settings.schoolPhone || '';
+      $('editSchoolSite').value = settings.schoolSite || '';
+      $('editSchoolMail').value = settings.schoolMail || '';
+      $('adminSettingsModal').classList.remove('hidden');
+    }
+    async function saveAdminSettings() {
+      const s = {
+        schoolName: $('editSchoolName').value.trim(),
+        userPassword: $('editUserPassword').value.trim(),
+        adminPassword: $('editAdminPassword').value.trim(),
+        schoolAddress: $('editSchoolAddress').value.trim(),
+        schoolPhone: $('editSchoolPhone').value.trim(),
+        schoolSite: $('editSchoolSite').value.trim(),
+        schoolMail: $('editSchoolMail').value.trim()
+      };
+      const btn = $('saveSettingsBtn'); btn.disabled = true; btn.innerText = '저장 중...';
+      try {
+        const res = await apiPost({ action: 'settings', password: currentPassword, settings: s });
+        if (res.ok) {
+          settings = res.settings;
+          Object.values(cache).forEach(c => c.settings = settings);
+          if (s.adminPassword) currentPassword = s.adminPassword;
+          applySettings();
+          closeModal('adminSettingsModal');
+          alert('설정이 저장되었습니다.');
+        } else alert('설정 저장 실패: ' + res.message);
+      } catch (e) { alert('서버에 연결하지 못했습니다.'); }
+      finally { btn.disabled = false; btn.innerText = '저장하기'; }
+    }
+  </script>
+</body>
+</html>
